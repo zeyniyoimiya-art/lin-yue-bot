@@ -190,3 +190,39 @@ test('duración larga: video de 20 s completo en .ss (sin tope de 16) y .sg ≤4
     fs.rmSync(mp4, { force: true });
   }
 }, { timeout: 120000 });
+
+test('tope por ARCHIVO: video de 10 min → audio completo ~600 s en ≤950KB', async () => {
+  ensureFfmpegOnPath();
+  const mp4 = tmpFile('mp4');
+  try {
+    await run(ffmpegPath, [
+      '-y',
+      '-f', 'lavfi', '-i', 'testsrc=duration=600:size=320x180:rate=10',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=600',
+      '-shortest', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+      mp4,
+    ], { timeout: 300000 });
+
+    const { createSoundSticker } = await import('../vendor/wa-sound-sticker/media.js');
+    const res = await createSoundSticker({
+      filePath: mp4,
+      useVideoAudio: true,
+      fit: 'cover',
+      maxDurationSec: 600,
+      packName: 'Lin Yue Bot',
+      publisher: 'Lin Yue Bot',
+    });
+
+    // el video de 10 min debe sonar COMPLETO y caber en el archivo
+    assert.ok(res.audioSeconds >= 590 && res.audioSeconds <= 600,
+      `audio debe ser ~600 s (dio ${res.audioSeconds}s)`);
+    assert.ok(res.audioBuffer.length <= 950_000,
+      `audio ≤950KB (dio ${res.audioBuffer.length})`);
+    assert.strictEqual(res.audioBuffer.subarray(0, 4).toString('ascii'), 'OggS');
+    assert.ok(res.webpBuffer.length <= 950_000, 'webp ≤950KB');
+    assert.strictEqual(res.width, 512);
+    assert.ok(res.soundSha256, 'vinculo sticker↔audio presente');
+  } finally {
+    fs.rmSync(mp4, { force: true });
+  }
+}, { timeout: 300000 });

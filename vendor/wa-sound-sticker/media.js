@@ -178,9 +178,6 @@ export function transcodeToWhatsAppOpus(inputPath, {
     const avail = Math.max(0.2, srcDur - start);
     targetDur = Math.min(targetDur, avail);
   }
-  // vendored: tope por ARCHIVO — 950KB al bitrate mínimo del ladder (~12kbps)
-  // ≈ 9.5 min. Si el video es más largo, se recorta a lo que quepa (nunca falla).
-  targetDur = Math.min(targetDur, Math.floor((MAX_STICKER_AUDIO_BYTES * 0.92 * 8) / 12000));
 
   const tmpOut = path.join(tmpdir(), `wass_aud_${randomBytes(6).toString('hex')}.ogg`);
   try {
@@ -198,7 +195,19 @@ export function transcodeToWhatsAppOpus(inputPath, {
         '-f', 'ogg', tmpOut,
       );
       execFileSync(ffmpegBin, args, { timeout: 120_000, stdio: 'pipe' });
-      const oggBuffer = readFileSync(tmpOut);
+      let oggBuffer = readFileSync(tmpOut);
+      // vendored: tope por ARCHIVO con recorte ADAPTIVO de último recurso —
+      // en el bitrate piso, si no cabe en 950KB, re-codifica a lo MÁXIMO que quepa
+      if (oggBuffer.length > MAX_STICKER_AUDIO_BYTES && bitrate === '12k') {
+        const scaled = Math.floor(targetDur * (MAX_STICKER_AUDIO_BYTES * 0.97) / oggBuffer.length);
+        if (scaled >= 5 && scaled < targetDur) {
+          const args2 = [...args];
+          const ti = args2.indexOf('-t');
+          if (ti >= 0) args2[ti + 1] = scaled.toFixed(3);
+          execFileSync(ffmpegBin, args2, { timeout: 120_000, stdio: 'pipe' });
+          oggBuffer = readFileSync(tmpOut);
+        }
+      }
       if (oggBuffer.length <= MAX_STICKER_AUDIO_BYTES || bitrate === '12k') {
         if (oggBuffer.length > MAX_STICKER_AUDIO_BYTES) {
           throw new Error(`Encoded Ogg Opus (${oggBuffer.length} bytes) exceeds 950 KB limit`);
