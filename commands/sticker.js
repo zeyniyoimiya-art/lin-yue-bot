@@ -1,13 +1,16 @@
-// commands/sticker.js — .s normal · .sg animado · .ss con sonido
+// commands/sticker.js — .s normal · .sg animado (≤16 s) · .ss con sonido (≤16 s)
+import fs from 'node:fs';
 import { config } from '../config.js';
 import { mediaToFile, toSticker, toImage, tmpFile, quotedMessage, ensureFfmpegOnPath } from '../lib/media.js';
 
 const SOUND_ARGS = /^(sound|audio|snd|sonido)$/i;
 const GIF_ARGS = /^(gif|anim|animado|animated)$/i;
 
-// Extensión IMPORTA: wa-sound-sticker decide video-vs-imagen por ext del archivo
+// Extensión IMPORTA: la lib decide video-vs-imagen por ext del archivo
 // (guardar como .in/.bin hacía que tratara el MP4 como imagen → "unsupported image format")
 export const inputExt = (isVideo) => (isVideo ? 'mp4' : 'jpg');
+
+const MAX_SOUND_SEC = 16; // WhatsApp aguanta ~16 s (mismo tope que stickers animados)
 
 function mediaParts(ctx) {
   const q = quotedMessage(ctx.msg);
@@ -22,13 +25,13 @@ function mediaParts(ctx) {
 
 const HELP = {
   none: `Responde a una imagen o video con *${config.prefix}s* (normal)
-🎞️ *${config.prefix}sg* → sticker animado (video/GIF)
-🔊 *${config.prefix}ss* → sticker CON AUDIO (video, máx 5 s)`,
+🎞️ *${config.prefix}sg* → sticker animado (video/GIF, hasta 16 s)
+🔊 *${config.prefix}ss* → sticker CON AUDIO (video, hasta 16 s)`,
   sound: `🔊 *Sound sticker*
 Responde a un VIDEO con *${config.prefix}ss* (o ${config.prefix}s sound).
-WhatsApp conserva hasta **5 segundos** de audio del video 🎵`,
+WhatsApp conserva hasta **16 segundos** de audio del video 🎵`,
   anim: `🎞️ *Sticker animado*
-Responde a un VIDEO o GIF con *${config.prefix}sg*.
+Responde a un VIDEO o GIF con *${config.prefix}sg* (hasta 16 s).
 Para imágenes usa *${config.prefix}s* (normal).`,
 };
 
@@ -39,28 +42,39 @@ async function buildAndSend(ctx, mode) {
   if (mode === 'static' && soundArg) mode = 'sound';
   if (mode === 'static' && gifArg) mode = 'animated';
 
+  // ayuda rápida según la forma del mensaje
   if (!hasMedia) return ctx.reply(HELP.none);
   if (mode === 'sound' && !isVideo) return ctx.reply(HELP.sound);
   if (mode === 'animated' && !isVideo) return ctx.reply(HELP.anim);
 
   await ctx.react('⏳');
-  const inPath = tmpFile(inputExt(isVideo));
+  const rawPath = tmpFile('dl');
   const outPath = tmpFile('webp');
+  let inPath = null;
   try {
-    const media = await mediaToFile(ctx.msg, inPath);
+    const media = await mediaToFile(ctx.msg, rawPath);
     if (!media) return ctx.reply('❌ No pude descargar el medio.');
 
-    // 🔊 sound sticker: video con su audio nativo (wa-sound-sticker — librería gratis)
+    // extensión SIEMPRE según el TIPO REAL descargado (mata la clase entera
+    // de bugs ext-vs-contenido: el tipo viene del campo protobuf de WhatsApp)
+    inPath = tmpFile(inputExt(media.type === 'video'));
+    fs.renameSync(media.path, inPath);
+
+    // validación por contenido (manda lo descargado, no la forma del mensaje)
+    if (mode === 'sound' && media.type !== 'video') return ctx.reply(HELP.sound);
+    if (mode === 'animated' && media.type !== 'video') return ctx.reply(HELP.anim);
+
+    // 🔊 sound sticker: video con su audio nativo (vendor wa-sound-sticker, MIT)
     if (mode === 'sound') {
       try {
-        const { sendSoundSticker } = await import('wa-sound-sticker');
+        const { sendSoundSticker } = await import('../vendor/wa-sound-sticker/index.js');
         const baileysMod = await import('baileys'); // nuestra copia: evita doble módulo
         ensureFfmpegOnPath();
         await sendSoundSticker(ctx.sock, ctx.jid, {
-          filePath: media.path,
+          filePath: inPath,
           useVideoAudio: true,
           fit: 'cover',
-          maxDurationSec: 5, // límite de WhatsApp: conserva 5 s de audio
+          maxDurationSec: MAX_SOUND_SEC, // hasta 16 s de audio
           packName: config.botName,
           publisher: config.botName,
           emojis: ['🔊'],
@@ -77,7 +91,7 @@ async function buildAndSend(ctx, mode) {
     }
 
     const animated = mode === 'animated';
-    await toSticker(media.path, outPath, { animated });
+    await toSticker(inPath, outPath, { animated });
     await ctx.sock.sendMessage(
       ctx.jid,
       { sticker: { url: outPath }, ...(animated ? { isAnimated: true } : {}) },
@@ -85,8 +99,9 @@ async function buildAndSend(ctx, mode) {
     );
     await ctx.react('✅');
   } finally {
-    for (const f of [inPath, outPath]) {
-      try { (await import('node:fs')).rmSync(f, { force: true }); } catch { /* noop */ }
+    for (const f of [rawPath, inPath, outPath]) {
+      if (!f) continue;
+      try { fs.rmSync(f, { force: true }); } catch { /* noop */ }
     }
   }
 }
@@ -104,16 +119,16 @@ export const commands = [
     name: 'sg',
     aliases: ['gif', 'anim', 'animado', 'animated', 'stickergif'],
     category: 'stickers',
-    desc: 'Video/GIF → sticker animado',
-    usage: '.sg (responde a un video o GIF)',
+    desc: 'Video/GIF → sticker animado (hasta 16 s)',
+    usage: '.sg (responde a un video o GIF, hasta 16 s)',
     execute: (ctx) => buildAndSend(ctx, 'animated'),
   },
   {
     name: 'ss',
     aliases: ['sound', 'audio', 'snd', 'sonido', 'stickersound'],
     category: 'stickers',
-    desc: 'Video → sticker CON AUDIO (sound sticker)',
-    usage: '.ss (responde a un video, máx 5 s de audio)',
+    desc: 'Video → sticker CON AUDIO (hasta 16 s)',
+    usage: '.ss (responde a un video, hasta 16 s de audio)',
     execute: (ctx) => buildAndSend(ctx, 'sound'),
   },
   {
@@ -137,7 +152,7 @@ export const commands = [
         await ctx.react('✅');
       } finally {
         for (const f of [inPath, outPath]) {
-          try { (await import('node:fs')).rmSync(f, { force: true }); } catch { /* noop */ }
+          try { fs.rmSync(f, { force: true }); } catch { /* noop */ }
         }
       }
     },

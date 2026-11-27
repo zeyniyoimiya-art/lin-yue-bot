@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadCommands, find } from '../core/registry.js';
-import { ensureFfmpegOnPath, tmpFile, run } from '../lib/media.js';
+import { ensureFfmpegOnPath, tmpFile, run, toSticker } from '../lib/media.js';
 import ffmpegPath from 'ffmpeg-static';
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'commands');
@@ -38,7 +38,7 @@ test('stickers: .s, .sg y .ss existen con su metadata', () => {
   assert.strictEqual(sg.category, 'stickers');
   assert.strictEqual(ss.category, 'stickers');
   assert.match(sg.usage, /video|gif/i);
-  assert.match(ss.usage, /5/);
+  assert.match(ss.usage, /16/);
   assert.match(ss.desc, /audio/i);
   // alias: .gif → sg, .sonido → ss
   assert.strictEqual(find('gif'), sg);
@@ -53,12 +53,12 @@ test('s sin media → ayuda menciona .sg y .ss', async () => {
   assert.match(msg, /\.ss/);
 });
 
-test('ss con imagen (no video) → pide video y 5 s', async () => {
+test('ss con imagen (no video) → pide video y 16 s', async () => {
   const ctx = fakeCtx({ message: { imageMessage: {} } }, []);
   await ss.execute(ctx);
   const msg = ctx.replies.join('\n');
   assert.match(msg, /video/i);
-  assert.match(msg, /5/);
+  assert.match(msg, /16/);
   assert.match(msg, /🔊/);
 });
 
@@ -68,7 +68,7 @@ test('compat: .s sound con imagen → ayuda de sound sticker', async () => {
   const msg = ctx.replies.join('\n');
   assert.match(msg, /sound/i);
   assert.match(msg, /video/i);
-  assert.match(msg, /5/);
+  assert.match(msg, /16/);
 });
 
 test('sg con imagen → ayuda: animado es para video/GIF', async () => {
@@ -109,7 +109,7 @@ test('createSoundSticker: video+audio → WebP 512 + Ogg/Opus (integración real
       mp4,
     ]);
 
-    const { createSoundSticker } = await import('wa-sound-sticker/media');
+    const { createSoundSticker } = await import('../vendor/wa-sound-sticker/media.js');
     const res = await createSoundSticker({
       filePath: mp4,
       useVideoAudio: true,
@@ -133,8 +133,51 @@ test('createSoundSticker: video+audio → WebP 512 + Ogg/Opus (integración real
 
     // metadata de enlace sticker↔audio
     assert.ok(res.soundSha256, 'sound-sha256 calculado (vincula sticker y audio)');
-    assert.ok(res.audioSeconds > 0.2 && res.audioSeconds <= 5, `audioSeconds razonable (dio ${res.audioSeconds})`);
+    assert.ok(res.audioSeconds > 0.2 && res.audioSeconds <= 16, `audioSeconds razonable (dio ${res.audioSeconds})`);
   } finally {
     fs.rmSync(mp4, { force: true });
   }
 });
+
+test('duración larga: 20 s → .ss da 16 s de audio y .sg cabe en 490 KB', async () => {
+  ensureFfmpegOnPath();
+  const mp4 = tmpFile('mp4');
+  try {
+    // video de 20 s (más largo que el tope, como los memes reales)
+    await run(ffmpegPath, [
+      '-y',
+      '-f', 'lavfi', '-i', 'testsrc=duration=20:size=640x360:rate=15',
+      '-f', 'lavfi', '-i', 'sine=frequency=330:duration=20',
+      '-shortest', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+      mp4,
+    ]);
+
+    // 1) sound sticker: audio topado en 16 s (antes el cap era 10)
+    const { createSoundSticker } = await import('../vendor/wa-sound-sticker/media.js');
+    const res = await createSoundSticker({
+      filePath: mp4,
+      useVideoAudio: true,
+      fit: 'cover',
+      maxDurationSec: 16,
+      packName: 'Lin Yue Bot',
+      publisher: 'Lin Yue Bot',
+    });
+    assert.ok(res.audioSeconds > 10 && res.audioSeconds <= 16,
+      `audio debe ser ~16 s (dio ${res.audioSeconds})`);
+    assert.ok(res.webpBuffer.length <= 950_000, 'webp sound ≤950KB');
+    assert.strictEqual(res.audioBuffer.subarray(0, 4).toString('ascii'), 'OggS');
+
+    // 2) sticker animado .sg: escalera de calidad hasta caber en ~490 KB
+    const out = tmpFile('webp');
+    try {
+      await toSticker(mp4, out, { animated: true, maxSeconds: 16 });
+      const size = fs.statSync(out).size;
+      assert.ok(size > 1000, 'webp animado creado');
+      assert.ok(size <= 490_000, `webp animado ≤490KB (dio ${size})`);
+    } finally {
+      fs.rmSync(out, { force: true });
+    }
+  } finally {
+    fs.rmSync(mp4, { force: true });
+  }
+}, { timeout: 120000 });
