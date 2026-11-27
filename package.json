@@ -16,8 +16,10 @@
     "baileys": "7.0.0-rc14",
     "duck-duck-scrape": "^2.2.7",
     "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "wa-sound-sticker": "github:alkhrzmy/wa-sound-sticker"
   }
 }
