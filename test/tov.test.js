@@ -85,6 +85,10 @@ test('sticker SONORO → MP4 con pistas de video Y audio (integración real)', a
     const dur = probeDuration(out);
     assert.ok(dur > 0.6 && dur < 1.8, `duración ~1 s (dio ${dur})`);
     assert.ok(r.durationSec > 0.6 && r.durationSec < 1.8);
+
+    // WA Web NO tolera edit lists (elst): el video salía 0:00 y ni sonaba
+    const raw = fs.readFileSync(out);
+    assert.ok(!raw.includes(Buffer.from('elst')), 'el output NO debe contener cajas elst');
   } finally {
     for (const f of [mp4in, webp, ogg, out]) fs.rmSync(f, { force: true });
   }
