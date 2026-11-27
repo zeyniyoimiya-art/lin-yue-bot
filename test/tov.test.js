@@ -144,3 +144,35 @@ test('sticker ESTÁTICO → MP4 reproducible de 3 s', async () => {
     for (const f of [mp4in, webp, out]) fs.rmSync(f, { force: true });
   }
 });
+
+test('seconds ARRIBA del content → videoMessage.seconds en el proto de Baileys', async () => {
+  // Regresión: seconds DENTRO de { video: {...} } se anida en uploadData.media
+  // y prepareWAMessageMedia lo BORRA con media:undefined → seconds=null → WA 0:00
+  const { generateWAMessageContent } = await import('baileys');
+  const { execFileSync: execFf } = await import('node:child_process');
+  const { ensureFfmpegOnPath: eff } = await import('../lib/media.js');
+  const ffp = (await import('ffmpeg-static')).default;
+  eff();
+  const mp4x = tmpFile('mp4');
+  execFf(ffp, ['-y', '-f', 'lavfi', '-i', 'testsrc=duration=2:size=128x128:rate=15',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', mp4x], { stdio: 'ignore' });
+  const up = async () => ({
+    mediaUrl: Buffer.alloc(32), directPath: '/x',
+    fileEncSha256: Buffer.alloc(32), fileSha256: Buffer.alloc(32),
+    fileLength: 100n, mediaKey: Buffer.alloc(32),
+  });
+  // ✔ forma correcta (seconds arriba)
+  const ok = await generateWAMessageContent(
+    { video: { url: mp4x, mimetype: 'video/mp4' }, seconds: 10, caption: 'x' },
+    { upload: up },
+  );
+  assert.equal(Number(ok.videoMessage.seconds), 10, 'seconds debe llegar al proto');
+  assert.equal(ok.videoMessage.caption, 'x');
+  // ✖ forma rota (seconds dentro) — documentado para no volver a "arreglarlo" mal
+  const bad = await generateWAMessageContent(
+    { video: { url: mp4x, seconds: 10, mimetype: 'video/mp4' }, caption: 'x' },
+    { upload: up },
+  );
+  assert.ok(!bad.videoMessage.seconds,
+    'seconds dentro de video NO llega (no usar esta forma)');
+});

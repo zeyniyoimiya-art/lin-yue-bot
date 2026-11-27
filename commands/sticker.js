@@ -175,13 +175,20 @@ export const commands = [
         const secs = Math.max(1, Math.round(result.durationSec));
         await ctx.sock.sendMessage(
           ctx.jid,
-          { video: { url: result.outPath, seconds: secs, mimetype: 'video/mp4' }, caption: `🎬 Video listo — ${secs} s${info?.emojis ? `\n${info.emojis}` : ''}` },
+          { video: { url: result.outPath, mimetype: 'video/mp4' }, seconds: secs, caption: `🎬 Video listo — ${secs} s${info?.emojis ? `\n${info.emojis}` : ''}` },
           { quoted: ctx.msg },
         );
         await ctx.react('✅');
       } catch (e) {
         console.error('[tov]', e?.message || e);
-        await ctx.reply(`⚠️ No pude convertir el sticker: ${e.message}`);
+        let diag = '';
+        try {
+          const { statSync } = await import('node:fs');
+          const a = sticker.audioPath ? statSync(sticker.audioPath).size : 0;
+          const w = statSync(webp).size;
+          diag = `\n(audio ${a} B · webp ${w} B)`;
+        } catch { /* noop */ }
+        await ctx.reply(`⚠️ No pude convertir el sticker: ${e.message}${diag}`);
       } finally {
         for (const f of [webp, media, audio]) {
           if (!f) continue;

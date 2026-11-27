@@ -18,7 +18,8 @@ async function sendResult(ctx, { file, dir, title }, { asAudio = false } = {}) {
       const d = probeDuration(file);
       const seconds = d > 0 ? Math.max(1, Math.round(d)) : undefined;
       await ctx.sock.sendMessage(ctx.jid, {
-        video: { url: file, seconds },
+        video: { url: file },
+        seconds,
         caption: title,
         mimetype: 'video/mp4',
       }, { quoted: ctx.msg });
