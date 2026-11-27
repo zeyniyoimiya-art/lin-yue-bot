@@ -9,7 +9,7 @@ Bot de WhatsApp **desde cero** — limpio, modular y preparado para crecer a **1
 | Área | Comandos |
 |---|---|
 | 📥 **Descargadores** | `.yt` `.yta` `.play` (YouTube) · `.tiktok` · `.ig` · `.fb` · `.tw` · `.media` (cualquier URL) |
-| 🤖 **IA** | `.ia <pregunta>` (Groq gratis) |
+| 🤖 **IA** | `.ia <pregunta>` (NVIDIA NIM gratis — la única API key del bot) |
 | 🔍 **Buscador** | `.buscar` (DuckDuckGo) · `.wiki` · `.traducir` |
 | 🎮 **Juegos** | `.trivia` `.math` `.ahorcado` `.adivinanza` `.8ball` `.rps` `.dado` `.moneda` |
 | 🛠️ **Herramientas** | `.qr` `.calc` `.base64` `.clima` `.acortar` `.ip` |
@@ -28,7 +28,7 @@ Bot de WhatsApp **desde cero** — limpio, modular y preparado para crecer a **1
 3. Copia `.env.example` a `.env` y pon tu número:
    ```env
    OWNER_NUMBER=59177102832
-   GROQ_API_KEY=        # gratis en console.groq.com (opcional, para .ia)
+   NVIDIA_API_KEY=      # gratis en build.nvidia.com (única key del bot, para .ia)
    ```
 4. Doble clic en **`start.bat`** — instala dependencias y arranca.
 5. Escanea el QR (o vincula por código con `node index.js --phone=59177102832`).

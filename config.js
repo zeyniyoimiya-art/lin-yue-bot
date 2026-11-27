@@ -25,8 +25,9 @@ export const config = {
   prefix: process.env.PREFIX || '.',
   ownerNumber: (process.env.OWNER_NUMBER || '59177102832').replace(/\D/g, ''),
   channelUrl: 'https://whatsapp.com/channel/0029VaryRjl0rGiEVQJCdg1c',
-  groqKey: process.env.GROQ_API_KEY || '',
-  groqModel: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+  // IA — NVIDIA NIM: la ÚNICA API key del bot (gratis en build.nvidia.com, sin tarjeta)
+  nvidiaKey: process.env.NVIDIA_API_KEY || '',
+  nvidiaModel: process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct',
 };
 
 export default config;

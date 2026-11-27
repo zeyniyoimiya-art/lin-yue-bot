@@ -18,8 +18,8 @@ if (errors.length) {
   console.log('⚠️ problemas al cargar:');
   for (const e of errors) console.log(`   - ${e}`);
 }
-if (!config.groqKey) {
-  console.log('ℹ️  Sin GROQ_API_KEY: .ia pedirá configurarla en .env (opcional)');
+if (!config.nvidiaKey) {
+  console.log('ℹ️  Sin NVIDIA_API_KEY: .ia pedirá configurarla en .env (gratis en build.nvidia.com)');
 }
 
 await startBot({ phone: phoneArg.replace(/\D/g, '') });
