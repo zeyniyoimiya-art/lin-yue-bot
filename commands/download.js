@@ -1,6 +1,7 @@
 // commands/download.js — descargadores (yt-dlp): YouTube, TikTok, IG, FB, X
 import { config } from '../config.js';
 import { ytdl, cleanup } from '../lib/download.js';
+import { probeDuration } from '../lib/media.js';
 
 async function sendResult(ctx, { file, dir, title }, { asAudio = false } = {}) {
   try {
@@ -13,8 +14,11 @@ async function sendResult(ctx, { file, dir, title }, { asAudio = false } = {}) {
         fileName: `${title}.mp3`,
       }, { quoted: ctx.msg });
     } else {
+      // Baileys NO calcula seconds para video → sin esto WA muestra 0:00
+      const d = probeDuration(file);
+      const seconds = d > 0 ? Math.max(1, Math.round(d)) : undefined;
       await ctx.sock.sendMessage(ctx.jid, {
-        video: { url: file },
+        video: { url: file, seconds },
         caption: title,
         mimetype: 'video/mp4',
       }, { quoted: ctx.msg });

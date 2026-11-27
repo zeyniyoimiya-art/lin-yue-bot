@@ -89,6 +89,15 @@ test('sticker SONORO → MP4 con pistas de video Y audio (integración real)', a
     // WA Web NO tolera edit lists (elst): el video salía 0:00 y ni sonaba
     const raw = fs.readFileSync(out);
     assert.ok(!raw.includes(Buffer.from('elst')), 'el output NO debe contener cajas elst');
+
+    // timestamps desde 0 en ambas pistas (WA muestra 0:00 con offsets raros)
+    const starts = JSON.parse(execFileSync('ffprobe', [
+      '-v', 'error', '-show_entries', 'stream=start_time', '-of', 'json', out,
+    ], { encoding: 'utf8' }));
+    for (const s of starts.streams) {
+      assert.ok(Math.abs(parseFloat(s.start_time)) < 0.05,
+        `start_time≈0 (dio ${s.start_time})`);
+    }
   } finally {
     for (const f of [mp4in, webp, ogg, out]) fs.rmSync(f, { force: true });
   }

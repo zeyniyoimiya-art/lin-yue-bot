@@ -175,7 +175,7 @@ export const commands = [
         const secs = Math.max(1, Math.round(result.durationSec));
         await ctx.sock.sendMessage(
           ctx.jid,
-          { video: { url: result.outPath }, caption: `🎬 Video listo — ${secs} s${info?.emojis ? `\n${info.emojis}` : ''}` },
+          { video: { url: result.outPath, seconds: secs, mimetype: 'video/mp4' }, caption: `🎬 Video listo — ${secs} s${info?.emojis ? `\n${info.emojis}` : ''}` },
           { quoted: ctx.msg },
         );
         await ctx.react('✅');

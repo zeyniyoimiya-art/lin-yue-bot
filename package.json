@@ -1,6 +1,6 @@
 {
   "name": "lin-yue-bot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lin Yue Bot — WhatsApp bot desde cero: descargadores, IA, juegos, herramientas. Node.js + Baileys + yt-dlp.",
   "type": "module",
   "main": "index.js",
