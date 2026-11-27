@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+// index.js — Lin Yue Bot: carga comandos y arranca
+import path from 'node:path';
+import { config, COMMANDS_DIR } from './config.js';
+import { loadCommands } from './core/registry.js';
+import { startBot } from './core/bot.js';
+
+const phoneArg = process.argv.find(a => a.startsWith('--phone='))?.split('=')[1] || '';
+
+console.log(`\n══════════════════════════════`);
+console.log(`  ${config.botName}`);
+console.log(`  prefix: ${config.prefix} · node ${process.version}`);
+console.log(`══════════════════════════════`);
+
+const { count, errors } = await loadCommands(COMMANDS_DIR);
+console.log(`📦 ${count} comandos cargados desde commands/`);
+if (errors.length) {
+  console.log('⚠️ problemas al cargar:');
+  for (const e of errors) console.log(`   - ${e}`);
+}
+if (!config.groqKey) {
+  console.log('ℹ️  Sin GROQ_API_KEY: .ia pedirá configurarla en .env (opcional)');
+}
+
+await startBot({ phone: phoneArg.replace(/\D/g, '') });
