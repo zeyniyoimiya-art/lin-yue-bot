@@ -1,7 +1,7 @@
 // commands/sticker.js — .s normal · .sg animado (≤16 s) · .ss con sonido (≤16 s)
 import fs from 'node:fs';
 import { config } from '../config.js';
-import { mediaToFile, toSticker, toImage, tmpFile, quotedMessage, ensureFfmpegOnPath } from '../lib/media.js';
+import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage, ensureFfmpegOnPath } from '../lib/media.js';
 
 const SOUND_ARGS = /^(sound|audio|snd|sonido)$/i;
 const GIF_ARGS = /^(gif|anim|animado|animated)$/i;
@@ -131,6 +131,64 @@ export const commands = [
     desc: 'Video → sticker CON AUDIO (límite por archivo ~950KB ≈ 10 min)',
     usage: '.ss (responde a un video — suena todo; tope ~950KB de archivo)',
     execute: (ctx) => buildAndSend(ctx, 'sound'),
+  },
+  {
+    name: 'tov',
+    aliases: ['tovideo', 'tovid', 'stov', 'sv'],
+    category: 'stickers',
+    desc: 'Sticker → VIDEO (si tiene sonido, sale con audio)',
+    usage: '.tov (responde a un sticker)',
+    execute: async (ctx) => {
+      const q = quotedMessage(ctx.msg);
+      const content = q || ctx.msg.message || {};
+      const isSticker = Boolean(
+        content.stickerMessage || content.audioStickerMessage
+        || ctx.msg.message?.stickerMessage || ctx.msg.message?.audioStickerMessage,
+      );
+      if (!isSticker) {
+        return ctx.reply(
+          `Responde a un sticker con *${config.prefix}tov*\n`
+          + '🎬 Sale un VIDEO — si el sticker tiene sonido, el video sale con audio (perfecto para alarmas 😎)',
+        );
+      }
+      await ctx.react('⏳');
+      const webp = tmpFile('webp');
+      const media = tmpFile('mp4');
+      let audio = null;
+      try {
+        const baileysMod = await import('baileys');
+        const { extractSoundStickerInfo, downloadSoundSticker } = await import('../vendor/wa-sound-sticker/index.js');
+        const info = extractSoundStickerInfo(content);
+        let result;
+        if (info?.hasAudio) {
+          // sticker con audio → bajamos webp + ogg y los unimos
+          const dl = await downloadSoundSticker({ key: ctx.msg.key, message: content }, { baileys: baileysMod });
+          fs.writeFileSync(webp, dl.stickerBuffer);
+          audio = tmpFile('ogg');
+          fs.writeFileSync(audio, dl.audioBuffer);
+          result = await stickerToVideo(webp, media, { audioPath: audio });
+        } else {
+          const dl = await mediaToFile(ctx.msg, webp);
+          if (!dl) return ctx.reply('❌ No pude descargar el sticker.');
+          result = await stickerToVideo(webp, media, {});
+        }
+        const secs = Math.max(1, Math.round(result.durationSec));
+        await ctx.sock.sendMessage(
+          ctx.jid,
+          { video: { url: result.outPath }, caption: `🎬 Video listo — ${secs} s${info?.emojis ? `\n${info.emojis}` : ''}` },
+          { quoted: ctx.msg },
+        );
+        await ctx.react('✅');
+      } catch (e) {
+        console.error('[tov]', e?.message || e);
+        await ctx.reply(`⚠️ No pude convertir el sticker: ${e.message}`);
+      } finally {
+        for (const f of [webp, media, audio]) {
+          if (!f) continue;
+          try { fs.rmSync(f, { force: true }); } catch { /* noop */ }
+        }
+      }
+    },
   },
   {
     name: 'toimg',

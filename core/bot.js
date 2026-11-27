@@ -4,11 +4,17 @@ import makeWASocket, {
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
+  proto,
 } from 'baileys';
 import pino from 'pino';
 import { config, AUTH_DIR } from '../config.js';
 import { handleMessage } from './router.js';
 import { groupSettings } from './store.js';
+import { installSoundStickerCodec } from '../vendor/wa-sound-sticker/index.js';
+
+// Sin este codec, Baileys descarta el campo 134 y los stickers con audio
+// entrantes llegan vacíos (idempotente — sendSoundSticker también lo llama)
+installSoundStickerCodec(proto);
 
 let reconnects = 0;
 
