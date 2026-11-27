@@ -80,6 +80,14 @@ test('sg con imagen → ayuda: animado es para video/GIF', async () => {
   assert.match(msg, /\.s/);
 });
 
+test('inputExt: videos van con .mp4 (regresión del bug "unsupported image format")', async () => {
+  const { inputExt } = await import('../commands/sticker.js');
+  // la librería usa la ext para decidir video-vs-imagen; .in/.bin rompía .ss
+  assert.strictEqual(inputExt(true), 'mp4');
+  assert.strictEqual(inputExt(false), 'jpg');
+  assert.notStrictEqual(inputExt(true), 'in');
+});
+
 test('ensureFfmpegOnPath: ffmpeg y ffprobe resuelven por nombre', () => {
   ensureFfmpegOnPath();
   const a = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' });

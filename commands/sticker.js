@@ -5,6 +5,10 @@ import { mediaToFile, toSticker, toImage, tmpFile, quotedMessage, ensureFfmpegOn
 const SOUND_ARGS = /^(sound|audio|snd|sonido)$/i;
 const GIF_ARGS = /^(gif|anim|animado|animated)$/i;
 
+// Extensión IMPORTA: wa-sound-sticker decide video-vs-imagen por ext del archivo
+// (guardar como .in/.bin hacía que tratara el MP4 como imagen → "unsupported image format")
+export const inputExt = (isVideo) => (isVideo ? 'mp4' : 'jpg');
+
 function mediaParts(ctx) {
   const q = quotedMessage(ctx.msg);
   const m = ctx.msg.message || {};
@@ -40,7 +44,7 @@ async function buildAndSend(ctx, mode) {
   if (mode === 'animated' && !isVideo) return ctx.reply(HELP.anim);
 
   await ctx.react('⏳');
-  const inPath = tmpFile('in');
+  const inPath = tmpFile(inputExt(isVideo));
   const outPath = tmpFile('webp');
   try {
     const media = await mediaToFile(ctx.msg, inPath);
