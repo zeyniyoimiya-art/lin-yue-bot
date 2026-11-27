@@ -9,10 +9,10 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist node_modules (
-  echo [Lin Yue] Instalando dependencias - primera vez...
-  call npm install --no-audit --no-fund
-)
+rem Dependencias SIEMPRE: git pull puede traer paquetes nuevos (evita
+rem "Cannot find package" cuando node_modules ya existía de antes)
+echo [Lin Yue] Revisando dependencias...
+call npm install --no-audit --no-fund
 node index.js %*
 echo.
 echo [Lin Yue] El bot se detuvo. Presiona cualquier tecla para cerrar.
