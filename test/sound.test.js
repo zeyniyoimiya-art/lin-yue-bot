@@ -38,7 +38,7 @@ test('stickers: .s, .sg y .ss existen con su metadata', () => {
   assert.strictEqual(sg.category, 'stickers');
   assert.strictEqual(ss.category, 'stickers');
   assert.match(sg.usage, /video|gif/i);
-  assert.match(ss.usage, /16/);
+  assert.match(ss.usage, /60/);
   assert.match(ss.desc, /audio/i);
   // alias: .gif → sg, .sonido → ss
   assert.strictEqual(find('gif'), sg);
@@ -53,12 +53,12 @@ test('s sin media → ayuda menciona .sg y .ss', async () => {
   assert.match(msg, /\.ss/);
 });
 
-test('ss con imagen (no video) → pide video y 16 s', async () => {
+test('ss con imagen (no video) → pide video y 60 s', async () => {
   const ctx = fakeCtx({ message: { imageMessage: {} } }, []);
   await ss.execute(ctx);
   const msg = ctx.replies.join('\n');
   assert.match(msg, /video/i);
-  assert.match(msg, /16/);
+  assert.match(msg, /60/);
   assert.match(msg, /🔊/);
 });
 
@@ -68,7 +68,7 @@ test('compat: .s sound con imagen → ayuda de sound sticker', async () => {
   const msg = ctx.replies.join('\n');
   assert.match(msg, /sound/i);
   assert.match(msg, /video/i);
-  assert.match(msg, /16/);
+  assert.match(msg, /60/);
 });
 
 test('sg con imagen → ayuda: animado es para video/GIF', async () => {
@@ -86,6 +86,12 @@ test('inputExt: videos van con .mp4 (regresión del bug "unsupported image forma
   assert.strictEqual(inputExt(true), 'mp4');
   assert.strictEqual(inputExt(false), 'jpg');
   assert.notStrictEqual(inputExt(true), 'in');
+});
+
+test('config: maxSoundSec default 60 y dentro de [5, 300]', async () => {
+  const { config } = await import('../config.js');
+  assert.strictEqual(config.maxSoundSec, 60);
+  assert.ok(config.maxSoundSec >= 5 && config.maxSoundSec <= 300);
 });
 
 test('ensureFfmpegOnPath: ffmpeg y ffprobe resuelven por nombre', () => {
@@ -133,13 +139,13 @@ test('createSoundSticker: video+audio → WebP 512 + Ogg/Opus (integración real
 
     // metadata de enlace sticker↔audio
     assert.ok(res.soundSha256, 'sound-sha256 calculado (vincula sticker y audio)');
-    assert.ok(res.audioSeconds > 0.2 && res.audioSeconds <= 16, `audioSeconds razonable (dio ${res.audioSeconds})`);
+    assert.ok(res.audioSeconds > 0.2 && res.audioSeconds <= 60, `audioSeconds razonable (dio ${res.audioSeconds})`);
   } finally {
     fs.rmSync(mp4, { force: true });
   }
 });
 
-test('duración larga: 20 s → .ss da 16 s de audio y .sg cabe en 490 KB', async () => {
+test('duración larga: video de 20 s completo en .ss (sin tope de 16) y .sg ≤490 KB', async () => {
   ensureFfmpegOnPath();
   const mp4 = tmpFile('mp4');
   try {
@@ -158,12 +164,12 @@ test('duración larga: 20 s → .ss da 16 s de audio y .sg cabe en 490 KB', asyn
       filePath: mp4,
       useVideoAudio: true,
       fit: 'cover',
-      maxDurationSec: 16,
+      maxDurationSec: 60,
       packName: 'Lin Yue Bot',
       publisher: 'Lin Yue Bot',
     });
-    assert.ok(res.audioSeconds > 10 && res.audioSeconds <= 16,
-      `audio debe ser ~16 s (dio ${res.audioSeconds})`);
+    assert.ok(res.audioSeconds > 18 && res.audioSeconds <= 60,
+      `audio debe ser el video COMPLETO ~20 s (dio ${res.audioSeconds})`);
     assert.ok(res.webpBuffer.length <= 950_000, 'webp sound ≤950KB');
     assert.strictEqual(res.audioBuffer.subarray(0, 4).toString('ascii'), 'OggS');
 

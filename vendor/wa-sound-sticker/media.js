@@ -17,7 +17,7 @@ export const MAX_SOUND_STICKER_WEBP_BYTES = 950_000;
 export const MAX_PLAIN_ANIMATED_WEBP_BYTES = 490_000;
 export const MAX_PLAIN_STATIC_WEBP_BYTES = 98_000;
 export const MAX_STICKER_AUDIO_BYTES = 950_000;
-export const DEFAULT_MAX_DURATION_SEC = 16; // vendored: 10 → 16 a petición del usuario
+export const DEFAULT_MAX_DURATION_SEC = 300; // vendored: cap solo por bytes (~950KB); el tope real lo pone el bot (maxDurationSec)
 export const ALLOWED_MYINSTANTS_HOSTS = new Set(['www.myinstants.com', 'myinstants.com']);
 
 const VIDEO_EXTS = new Set(['mp4', 'mov', 'webm', 'mkv', 'avi', '3gp', 'm4v']);
@@ -194,7 +194,7 @@ export function transcodeToWhatsAppOpus(inputPath, {
         '-c:a', 'libopus', '-b:a', bitrate, '-vbr', 'on',
         '-f', 'ogg', tmpOut,
       );
-      execFileSync(ffmpegBin, args, { timeout: 30_000, stdio: 'pipe' });
+      execFileSync(ffmpegBin, args, { timeout: 120_000, stdio: 'pipe' });
       const oggBuffer = readFileSync(tmpOut);
       if (oggBuffer.length <= MAX_STICKER_AUDIO_BYTES || bitrate === '12k') {
         if (oggBuffer.length > MAX_STICKER_AUDIO_BYTES) {
@@ -235,10 +235,13 @@ export async function transcodeToStickerWebp(filePath, {
       [384, 12, 50],
       [320, 10, 40],
       [256, 8, 30],
+      [256, 6, 25],  // vendored: rungs extra para clips largos (>30 s)
+      [256, 4, 18],
     ];
     const cap = hasAudio ? MAX_SOUND_STICKER_WEBP_BYTES : MAX_PLAIN_ANIMATED_WEBP_BYTES;
     try {
-      for (const [side, fps, q] of presets) {
+      for (let i = 0; i < presets.length; i++) {
+        const [side, fps, q] = presets[i];
         const scaleFilter = fit === 'cover'
           ? `fps=${fps},scale=${side}:${side}:force_original_aspect_ratio=increase,crop=${side}:${side},format=rgba`
           : `fps=${fps},scale=${side}:${side}:force_original_aspect_ratio=decrease,pad=${side}:${side}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=rgba`;
@@ -252,12 +255,12 @@ export async function transcodeToStickerWebp(filePath, {
           '-c:v', 'libwebp_anim', '-loop', '0', '-q:v', String(q),
           tmpOut,
         );
-        execFileSync(ffmpegBin, args, { timeout: 60_000, stdio: 'pipe' });
+        execFileSync(ffmpegBin, args, { timeout: 180_000, stdio: 'pipe' });
         const rawWebp = readFileSync(tmpOut);
         const withExif = injectWhatsAppExif(rawWebp, finalMeta, {
           forceAnimatedDurationMs: hasAudio ? Math.round(dur * 1000) : 0,
         });
-        if (withExif.length <= cap || side === 256) {
+        if (withExif.length <= cap || i === presets.length - 1) {
           if (withExif.length > MAX_SOUND_STICKER_WEBP_BYTES) {
             throw new Error(`Animated WebP (${withExif.length} bytes) exceeds max limit`);
           }
@@ -294,7 +297,7 @@ export async function transcodeToStickerWebp(filePath, {
     }
   }
 
-  const animDurMs = hasAudio ? Math.max(500, Math.min(16_000, Math.round((targetDurationSec || 2) * 1000))) : 0;
+  const animDurMs = hasAudio ? Math.max(500, Math.min(300_000, Math.round((targetDurationSec || 2) * 1000))) : 0;
   for (const q of [88, 75, 60, 45, 30, 18]) {
     const encoded = await sharp(inputBuf)
       .ensureAlpha()

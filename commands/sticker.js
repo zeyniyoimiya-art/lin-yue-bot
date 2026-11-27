@@ -10,7 +10,7 @@ const GIF_ARGS = /^(gif|anim|animado|animated)$/i;
 // (guardar como .in/.bin hacía que tratara el MP4 como imagen → "unsupported image format")
 export const inputExt = (isVideo) => (isVideo ? 'mp4' : 'jpg');
 
-const MAX_SOUND_SEC = 16; // WhatsApp aguanta ~16 s (mismo tope que stickers animados)
+// tope de sonido: config.maxSoundSec (default 60 s; .env SOUND_MAX_SEC para retar a WhatsApp)
 
 function mediaParts(ctx) {
   const q = quotedMessage(ctx.msg);
@@ -26,10 +26,11 @@ function mediaParts(ctx) {
 const HELP = {
   none: `Responde a una imagen o video con *${config.prefix}s* (normal)
 🎞️ *${config.prefix}sg* → sticker animado (video/GIF, hasta 16 s)
-🔊 *${config.prefix}ss* → sticker CON AUDIO (video, hasta 16 s)`,
+🔊 *${config.prefix}ss* → sticker CON AUDIO (video, hasta ${config.maxSoundSec} s)`,
   sound: `🔊 *Sound sticker*
 Responde a un VIDEO con *${config.prefix}ss* (o ${config.prefix}s sound).
-WhatsApp conserva hasta **16 segundos** de audio del video 🎵`,
+Suena TODO el video — hasta **${config.maxSoundSec} segundos** de audio 🎵
+(SOUND_MAX_SEC en .env para retar aún más el límite)`,
   anim: `🎞️ *Sticker animado*
 Responde a un VIDEO o GIF con *${config.prefix}sg* (hasta 16 s).
 Para imágenes usa *${config.prefix}s* (normal).`,
@@ -74,7 +75,7 @@ async function buildAndSend(ctx, mode) {
           filePath: inPath,
           useVideoAudio: true,
           fit: 'cover',
-          maxDurationSec: MAX_SOUND_SEC, // hasta 16 s de audio
+          maxDurationSec: config.maxSoundSec, // hasta 60 s por defecto (configurable)
           packName: config.botName,
           publisher: config.botName,
           emojis: ['🔊'],
@@ -127,8 +128,8 @@ export const commands = [
     name: 'ss',
     aliases: ['sound', 'audio', 'snd', 'sonido', 'stickersound'],
     category: 'stickers',
-    desc: 'Video → sticker CON AUDIO (hasta 16 s)',
-    usage: '.ss (responde a un video, hasta 16 s de audio)',
+    desc: 'Video → sticker CON AUDIO (hasta 60 s, configurable)',
+    usage: '.ss (responde a un video — suena todo, hasta 60 s)',
     execute: (ctx) => buildAndSend(ctx, 'sound'),
   },
   {
