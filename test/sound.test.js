@@ -1,4 +1,4 @@
-// test/sound.test.js — sound stickers (.s sound): PATH, ayuda y conversión real
+// test/sound.test.js — stickers: .s normal · .sg animado · .ss con sonido
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -13,7 +13,8 @@ const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'comma
 await loadCommands(DIR);
 
 const s = find('s');
-assert.ok(s, 'el comando .s debe existir');
+const sg = find('sg');
+const ss = find('ss');
 
 function fakeCtx(msg, args = []) {
   const replies = [];
@@ -29,26 +30,54 @@ function fakeCtx(msg, args = []) {
   };
 }
 
-test('s: usage menciona sound sticker', () => {
-  assert.match(s.usage, /sound/i);
-  assert.match(s.desc, /sound/i);
+test('stickers: .s, .sg y .ss existen con su metadata', () => {
+  assert.ok(s, '.s existe');
+  assert.ok(sg, '.sg existe');
+  assert.ok(ss, '.ss existe');
+  assert.strictEqual(s.category, 'stickers');
+  assert.strictEqual(sg.category, 'stickers');
+  assert.strictEqual(ss.category, 'stickers');
+  assert.match(sg.usage, /video|gif/i);
+  assert.match(ss.usage, /5/);
+  assert.match(ss.desc, /audio/i);
+  // alias: .gif → sg, .sonido → ss
+  assert.strictEqual(find('gif'), sg);
+  assert.strictEqual(find('sonido'), ss);
 });
 
-test('s: sin media → ayuda menciona .s sound', async () => {
+test('s sin media → ayuda menciona .sg y .ss', async () => {
   const ctx = fakeCtx({ message: { conversation: 'hola' } }, []);
   await s.execute(ctx);
   const msg = ctx.replies.join('\n');
-  assert.match(msg, /sound/);
-  assert.match(msg, /video/i);
+  assert.match(msg, /\.sg/);
+  assert.match(msg, /\.ss/);
 });
 
-test('s sound con imagen (no video) → pide video y 5 s', async () => {
-  const ctx = fakeCtx({ message: { imageMessage: {} } }, ['sound']);
-  await s.execute(ctx);
+test('ss con imagen (no video) → pide video y 5 s', async () => {
+  const ctx = fakeCtx({ message: { imageMessage: {} } }, []);
+  await ss.execute(ctx);
   const msg = ctx.replies.join('\n');
   assert.match(msg, /video/i);
   assert.match(msg, /5/);
   assert.match(msg, /🔊/);
+});
+
+test('compat: .s sound con imagen → ayuda de sound sticker', async () => {
+  const ctx = fakeCtx({ message: { imageMessage: {} } }, ['sound']);
+  await s.execute(ctx);
+  const msg = ctx.replies.join('\n');
+  assert.match(msg, /sound/i);
+  assert.match(msg, /video/i);
+  assert.match(msg, /5/);
+});
+
+test('sg con imagen → ayuda: animado es para video/GIF', async () => {
+  const ctx = fakeCtx({ message: { imageMessage: {} } }, []);
+  await sg.execute(ctx);
+  const msg = ctx.replies.join('\n');
+  assert.match(msg, /video/i);
+  assert.match(msg, /imágenes/i);
+  assert.match(msg, /\.s/);
 });
 
 test('ensureFfmpegOnPath: ffmpeg y ffprobe resuelven por nombre', () => {
