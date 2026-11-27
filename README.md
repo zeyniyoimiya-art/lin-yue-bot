@@ -14,7 +14,7 @@ Bot de WhatsApp **desde cero** — limpio, modular y preparado para crecer a **1
 | 🎮 **Juegos** | `.trivia` `.math` `.ahorcado` `.adivinanza` `.8ball` `.rps` `.dado` `.moneda` |
 | 🛠️ **Herramientas** | `.qr` `.calc` `.base64` `.clima` `.acortar` `.ip` |
 | 👥 **Grupo** | `.kick` `.promote` `.demote` `.tagall` `.hidetag` `.antilink on/off` `.welcome on/off` |
-| 🖼️ **Stickers** | `.s` (normal) · `.sg` (video/GIF → **animado**, ≤16 s) · `.ss` (video → **con audio** 🔊, hasta 60 s — `SOUND_MAX_SEC` en `.env`) · `.toimg` |
+| 🖼️ **Stickers** | `.s` (normal) · `.sg` (video/GIF → **animado**, ≤16 s) · `.ss` (video → **con audio** 🔊, suena todo — tope por **archivo** ~950 KB ≈ 10 min) · `.toimg` |
 | 😂 **Diversión** | `.chiste` `.frase` `.dato` `.invertir` `.mock` `.decir` |
 | ⭐ **General** | `.menu` `.ping` `.owner` `.info` `.uptime` `.source` |
 
