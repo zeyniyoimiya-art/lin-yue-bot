@@ -2,27 +2,28 @@
 import { config } from '../config.js';
 import { ytdl, cleanup } from '../lib/download.js';
 import { probeDuration } from '../lib/media.js';
+import { withRetry } from '../lib/retry.js';
 
 async function sendResult(ctx, { file, dir, title }, { asAudio = false } = {}) {
   try {
     await ctx.react('✅');
     await ctx.reply(`✅ *${title}*`);
     if (asAudio) {
-      await ctx.sock.sendMessage(ctx.jid, {
+      await withRetry(() => ctx.sock.sendMessage(ctx.jid, {
         audio: { url: file },
         mimetype: 'audio/mpeg',
         fileName: `${title}.mp3`,
-      }, { quoted: ctx.msg });
+      }, { quoted: ctx.msg }), { label: 'dl-audio' });
     } else {
       // Baileys NO calcula seconds para video → sin esto WA muestra 0:00
-      const d = probeDuration(file);
+      const d = await probeDuration(file);
       const seconds = d > 0 ? Math.max(1, Math.round(d)) : undefined;
-      await ctx.sock.sendMessage(ctx.jid, {
+      await withRetry(() => ctx.sock.sendMessage(ctx.jid, {
         video: { url: file },
         seconds,
         caption: title,
         mimetype: 'video/mp4',
-      }, { quoted: ctx.msg });
+      }, { quoted: ctx.msg }), { label: 'dl-video' });
     }
   } finally {
     cleanup(dir);
