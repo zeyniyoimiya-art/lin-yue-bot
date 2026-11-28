@@ -29,9 +29,9 @@ export const config = {
   nvidiaKey: process.env.NVIDIA_API_KEY || '',
   nvidiaModel: process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct',
 
-  // Sound stickers: el LÍMITE REAL es el archivo (~950KB ≈ 10 min de audio).
-  // Esto es solo un techo de seguridad en segundos (default 600 = ~10 min).
-  maxSoundSec: Math.max(5, Math.min(Number(process.env.SOUND_MAX_SEC) || 600, 900)),
+  // Sound stickers: tope de duración en segundos (el real lo pone el tamaño ~950KB).
+  // Súbelo en .env para desafiar a WhatsApp: SOUND_MAX_SEC=120
+  maxSoundSec: Math.max(5, Math.min(Number(process.env.SOUND_MAX_SEC) || 60, 300)),
 };
 
 export default config;

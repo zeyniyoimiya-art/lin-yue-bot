@@ -26,11 +26,11 @@ function mediaParts(ctx) {
 const HELP = {
   none: `Responde a una imagen o video con *${config.prefix}s* (normal)
 🎞️ *${config.prefix}sg* → sticker animado (video/GIF, hasta 16 s)
-🔊 *${config.prefix}ss* → sticker CON AUDIO (suena todo; tope = archivo ~950KB)`,
+🔊 *${config.prefix}ss* → sticker CON AUDIO (video, hasta ${config.maxSoundSec} s)`,
   sound: `🔊 *Sound sticker*
 Responde a un VIDEO con *${config.prefix}ss* (o ${config.prefix}s sound).
-Suena TODO el video — el límite es el **archivo (~950 KB ≈ 10 min)**, no el reloj 🎵
-(SOUND_MAX_SEC en .env sube el techo de seguridad)`,
+Suena TODO el video — hasta **${config.maxSoundSec} segundos** de audio 🎵
+(SOUND_MAX_SEC en .env para retar aún más el límite)`,
   anim: `🎞️ *Sticker animado*
 Responde a un VIDEO o GIF con *${config.prefix}sg* (hasta 16 s).
 Para imágenes usa *${config.prefix}s* (normal).`,
@@ -128,8 +128,8 @@ export const commands = [
     name: 'ss',
     aliases: ['sound', 'audio', 'snd', 'sonido', 'stickersound'],
     category: 'stickers',
-    desc: 'Video → sticker CON AUDIO (límite por archivo ~950KB ≈ 10 min)',
-    usage: '.ss (responde a un video — suena todo; tope ~950KB de archivo)',
+    desc: 'Video → sticker CON AUDIO (hasta 60 s, configurable)',
+    usage: '.ss (responde a un video — suena todo, hasta 60 s)',
     execute: (ctx) => buildAndSend(ctx, 'sound'),
   },
   {

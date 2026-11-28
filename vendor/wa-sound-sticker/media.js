@@ -17,7 +17,7 @@ export const MAX_SOUND_STICKER_WEBP_BYTES = 950_000;
 export const MAX_PLAIN_ANIMATED_WEBP_BYTES = 490_000;
 export const MAX_PLAIN_STATIC_WEBP_BYTES = 98_000;
 export const MAX_STICKER_AUDIO_BYTES = 950_000;
-export const DEFAULT_MAX_DURATION_SEC = 600; // vendored: el tope real es el ARCHIVO (~950KB ≈ 10 min de Opus a 12kbps)
+export const DEFAULT_MAX_DURATION_SEC = 300; // vendored: cap solo por bytes (~950KB); el tope real lo pone el bot (maxDurationSec)
 export const ALLOWED_MYINSTANTS_HOSTS = new Set(['www.myinstants.com', 'myinstants.com']);
 
 const VIDEO_EXTS = new Set(['mp4', 'mov', 'webm', 'mkv', 'avi', '3gp', 'm4v']);
@@ -240,9 +240,6 @@ export async function transcodeToStickerWebp(filePath, {
 
   if (isVideo) {
     const dur = Math.max(0.5, Math.min(Number(targetDurationSec) || probeDurationSec(filePath, ffprobeBin) || 5, DEFAULT_MAX_DURATION_SEC));
-    // vendored: la ANIMACIÓN es un loop corto (≤16 s, bonito y cabe en 950KB);
-    // el audio (y el EXIF de reproducción) sí cubren todo el contenido
-    const encDur = Math.min(dur, 16);
     const tmpOut = path.join(tmpdir(), `wass_vid_${randomBytes(6).toString('hex')}.webp`);
     const presets = [
       [512, 15, 72],
@@ -264,7 +261,7 @@ export async function transcodeToStickerWebp(filePath, {
         if (startSec > 0) args.push('-ss', Number(startSec).toFixed(3));
         args.push(
           '-i', filePath,
-          '-t', encDur.toFixed(3),
+          '-t', dur.toFixed(3),
           '-an',
           '-vf', scaleFilter,
           '-c:v', 'libwebp_anim', '-loop', '0', '-q:v', String(q),
@@ -312,7 +309,7 @@ export async function transcodeToStickerWebp(filePath, {
     }
   }
 
-  const animDurMs = hasAudio ? Math.max(500, Math.min(600_000, Math.round((targetDurationSec || 2) * 1000))) : 0;
+  const animDurMs = hasAudio ? Math.max(500, Math.min(300_000, Math.round((targetDurationSec || 2) * 1000))) : 0;
   for (const q of [88, 75, 60, 45, 30, 18]) {
     const encoded = await sharp(inputBuf)
       .ensureAlpha()
