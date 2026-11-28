@@ -2,6 +2,7 @@
 import { config } from '../config.js';
 import { find } from './registry.js';
 import { groupSettings } from './store.js';
+import { withRetry } from '../lib/retry.js';
 
 const cooldown = new Map(); // jid|sender -> timestamp
 const CD_MS = 700;
@@ -84,8 +85,11 @@ export async function handleMessage(sock, msg) {
     sender: info.raw,
     prefix: config.prefix,
     reply: (content, opts = {}) =>
-      sock.sendMessage(jid, typeof content === 'string' ? { text: content } : content,
-        { quoted: msg, ...opts }).catch(e => console.error('reply:', e.message)),
+      withRetry(
+        () => sock.sendMessage(jid, typeof content === 'string' ? { text: content } : content,
+          { quoted: msg, ...opts }),
+        { label: 'reply' },
+      ).catch(e => console.error('reply:', e.message)),
     react: (emoji) =>
       sock.sendMessage(jid, { react: { text: emoji, key: msg.key } }).catch(() => {}),
   };

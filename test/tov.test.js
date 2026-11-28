@@ -82,7 +82,7 @@ test('sticker SONORO → MP4 con pistas de video Y audio (integración real)', a
     assert.ok(st.includes('video'), 'pista de video presente');
     assert.ok(st.includes('audio'), 'pista de audio presente');
     // dura lo mismo que el audio (~1 s)
-    const dur = probeDuration(out);
+    const dur = await probeDuration(out);
     assert.ok(dur > 0.6 && dur < 1.8, `duración ~1 s (dio ${dur})`);
     assert.ok(r.durationSec > 0.6 && r.durationSec < 1.8);
 
@@ -118,7 +118,7 @@ test('sticker ANIMADO normal → MP4 sin audio', async () => {
     const st = streamsOf(out);
     assert.ok(st.includes('video'), 'video presente');
     assert.ok(!st.includes('audio'), 'sin audio');
-    const dur = probeDuration(out);
+    const dur = await probeDuration(out);
     assert.ok(dur > 0.3 && dur < 2.5, `duración razonable (dio ${dur})`);
   } finally {
     for (const f of [mp4in, webp, out]) fs.rmSync(f, { force: true });
@@ -138,7 +138,7 @@ test('sticker ESTÁTICO → MP4 reproducible de 3 s', async () => {
     await toSticker(mp4in, webp, { animated: false });
     await stickerToVideo(webp, out, {});
     assert.ok(streamsOf(out).includes('video'));
-    const dur = probeDuration(out);
+    const dur = await probeDuration(out);
     assert.ok(Math.abs(dur - 3) < 0.4, `3 s exactos (dio ${dur})`);
   } finally {
     for (const f of [mp4in, webp, out]) fs.rmSync(f, { force: true });

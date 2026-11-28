@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { config } from '../config.js';
 import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage, ensureFfmpegOnPath } from '../lib/media.js';
+import { withRetry } from '../lib/retry.js';
 
 const SOUND_ARGS = /^(sound|audio|snd|sonido)$/i;
 const GIF_ARGS = /^(gif|anim|animado|animated)$/i;
@@ -71,7 +72,7 @@ async function buildAndSend(ctx, mode) {
         const { sendSoundSticker } = await import('../vendor/wa-sound-sticker/index.js');
         const baileysMod = await import('baileys'); // nuestra copia: evita doble módulo
         ensureFfmpegOnPath();
-        await sendSoundSticker(ctx.sock, ctx.jid, {
+        await withRetry(() => sendSoundSticker(ctx.sock, ctx.jid, {
           filePath: inPath,
           useVideoAudio: true,
           fit: 'cover',
@@ -81,7 +82,7 @@ async function buildAndSend(ctx, mode) {
           emojis: ['🔊'],
           quoted: ctx.msg,
           baileys: baileysMod,
-        });
+        }), { label: 's:sound' });
         await ctx.react('✅');
         return;
       } catch (e) {
@@ -93,11 +94,11 @@ async function buildAndSend(ctx, mode) {
 
     const animated = mode === 'animated';
     await toSticker(inPath, outPath, { animated });
-    await ctx.sock.sendMessage(
+    await withRetry(() => ctx.sock.sendMessage(
       ctx.jid,
       { sticker: { url: outPath }, ...(animated ? { isAnimated: true } : {}) },
       { quoted: ctx.msg },
-    );
+    ), { label: 'sticker' });
     await ctx.react('✅');
   } finally {
     for (const f of [rawPath, inPath, outPath]) {
@@ -173,11 +174,11 @@ export const commands = [
           result = await stickerToVideo(webp, media, {});
         }
         const secs = Math.max(1, Math.round(result.durationSec));
-        await ctx.sock.sendMessage(
+        await withRetry(() => ctx.sock.sendMessage(
           ctx.jid,
           { video: { url: result.outPath, mimetype: 'video/mp4' }, seconds: secs, caption: `🎬 Video listo — ${secs} s${info?.emojis ? `\n${info.emojis}` : ''}` },
           { quoted: ctx.msg },
-        );
+        ), { label: 'tov' });
         await ctx.react('✅');
       } catch (e) {
         console.error('[tov]', e?.message || e);
@@ -214,7 +215,7 @@ export const commands = [
         const media = await mediaToFile(ctx.msg, inPath);
         if (!media) return ctx.reply('❌ No pude descargar el sticker.');
         await toImage(media.path, outPath);
-        await ctx.sock.sendMessage(ctx.jid, { image: { url: outPath }, caption: '🖼️' }, { quoted: ctx.msg });
+        await withRetry(() => ctx.sock.sendMessage(ctx.jid, { image: { url: outPath }, caption: '🖼️' }, { quoted: ctx.msg }), { label: 'img' });
         await ctx.react('✅');
       } finally {
         for (const f of [inPath, outPath]) {
